@@ -5,6 +5,11 @@ from decimal import Decimal
 from unittest.mock import patch, Mock
 
 from services.price_fetcher import fetch_product_price
+from services.exceptions import (
+    PriceFetchError,
+    PriceFetchTimeoutError,
+    PriceParseError
+)
 
 def test_fetch_product_price_success():
     # Create a fake HTTP response
@@ -49,5 +54,32 @@ def test_fetch_product_price_http_error():
     with patch("services.price_fetcher.requests.get") as mock_get:
         mock_get.return_value = mock_response
 
-        with pytest.raises(requests.exceptions.HTTPError):
+        with pytest.raises(PriceFetchError, match="Failed to fetch price"):
+            fetch_product_price("https://books.toscrape.com/")
+
+def test_fetch_product_price_timeout():
+    with patch("services.price_fetcher.requests.get") as mock_get:
+        mock_get.side_effect = requests.exceptions.Timeout
+        with pytest.raises(PriceFetchError, match="Website timed out"):
+            fetch_product_price("https://books.toscrape.com/")
+
+def test_fetch_product_price_connection_error():
+    with patch("services.price_fetcher.requests.get") as mock_get:
+        mock_get.side_effect = requests.exceptions.ConnectionError
+        with pytest.raises(PriceFetchError, match="Failed to fetch price"):
+            fetch_product_price("https://books.toscrape.com/")
+
+
+def test_fetch_product_price_parse_error():
+    mock_response = Mock()
+    mock_response.text = "<html><body>Product unavailable</body></html>"
+    mock_response.status_code = 200
+
+    with patch("services.price_fetcher.requests.get") as mock_get:
+        mock_get.return_value = mock_response
+
+        with pytest.raises(
+            PriceParseError,
+            match="Failed to extract price"
+        ):
             fetch_product_price("https://books.toscrape.com/")

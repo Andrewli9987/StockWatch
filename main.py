@@ -8,6 +8,10 @@ from decimal import Decimal
 
 from services.price_service import update_product_price
 from services.price_checker import check_product_price
+from services.exceptions import (
+    PriceFetchError,
+    PriceFetchTimeoutError,
+)
 
 app = FastAPI(title="StockWatch API")
 
@@ -140,6 +144,18 @@ def check_price(
         result = check_product_price(db, product_id)
         return result
 
+    except PriceFetchTimeoutError as error:
+        raise HTTPException(
+            status_code=504,
+            detail=str(error)
+        ) from error
+
+    except PriceFetchError as error:
+        raise HTTPException(
+            status_code=502,
+            detail=str(error)
+        ) from error
+
     except ValueError as error:
         message = str(error)
 
@@ -147,9 +163,9 @@ def check_price(
             raise HTTPException(
                 status_code = 404,
                 detail = message
-            )
+            ) from error
 
         raise HTTPException(
             status_code = 400,
             detail = message
-        )
+        ) from error
